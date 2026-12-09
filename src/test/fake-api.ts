@@ -30,12 +30,24 @@ type AssetRecord = {
   public_url: string
 }
 
+// O token de API como gravado. A API guarda só o digest; aqui o valor fica para os testes o
+// conferirem, mas nunca sai numa listagem.
+type ApiTokenRecord = {
+  id: number
+  user_id: number
+  name: string
+  created_at: string
+  last_used_at: string | null
+  token: string
+}
+
 type LandingPageParams = { name?: string; current_data?: unknown; allowed_hosts?: string[] }
 
 const WARDEN_401 = { error: "You need to sign in or sign up before continuing." }
 const INVALID_REFRESH = { errors: ["Invalid or expired refresh token"] }
 const LANDING_PAGE_404 = { error: "Landing page not found" }
 const ASSET_404 = { error: "Asset not found" }
+const API_TOKEN_404 = { error: "Api token not found" }
 
 export const url = (path: string) => `${env.apiBaseUrl}${path}`
 
@@ -63,6 +75,8 @@ function createFakeApi() {
   let landingPageSequence = 0
   let assets: AssetRecord[] = []
   let assetSequence = 0
+  let apiTokens: ApiTokenRecord[] = []
+  let apiTokenSequence = 0
 
   function issueTokens(user: User) {
     sequence += 1
@@ -155,6 +169,27 @@ function createFakeApi() {
       byte_size: file.size,
       public_url: `${env.apiBaseUrl}/rails/active_storage/blobs/redirect/${assetSequence}/${file.name}`,
     }
+  }
+
+  function buildApiToken(
+    userId: number,
+    name: string,
+    { createdAt, lastUsedAt }: { createdAt?: string; lastUsedAt?: string } = {},
+  ): ApiTokenRecord {
+    apiTokenSequence += 1
+    return {
+      id: apiTokenSequence,
+      user_id: userId,
+      name,
+      created_at: createdAt ?? new Date().toISOString(),
+      last_used_at: lastUsedAt ?? null,
+      token: `lpd_secreto-${apiTokenSequence}`,
+    }
+  }
+
+  // O serializer da API: sem o valor do token e sem o dono.
+  function serializedApiToken({ id, name, created_at, last_used_at }: ApiTokenRecord) {
+    return { id, name, created_at, last_used_at }
   }
 
   const handlers = [
@@ -298,6 +333,40 @@ function createFakeApi() {
       assets = assets.filter((asset) => asset.id !== found.id)
       return empty(204)
     }),
+
+    // As rotas de token de API, na ordem de criação, como o index da API.
+    http.get(url("/auth/api_tokens"), ({ request }) => {
+      const user = bearerUser(request)
+      if (!user) return json(WARDEN_401, 401)
+      const own = apiTokens.filter((apiToken) => apiToken.user_id === user.id)
+      return json({ api_tokens: own.map(serializedApiToken) })
+    }),
+
+    // O valor do token sai só nesta resposta. O modelo exige o nome e o limita a 100 caracteres.
+    http.post(url("/auth/api_tokens"), async ({ request }) => {
+      const user = bearerUser(request)
+      if (!user) return json(WARDEN_401, 401)
+      const { api_token } = (await request.json()) as { api_token: { name?: string } }
+      const name = api_token.name ?? ""
+      const errors: string[] = []
+      if (!name.trim()) errors.push("Name can't be blank")
+      if (name.length > 100) errors.push("Name is too long (maximum is 100 characters)")
+      if (errors.length) return json({ errors }, 422)
+      const record = buildApiToken(user.id, name)
+      apiTokens.push(record)
+      return json({ api_token: { ...serializedApiToken(record), token: record.token } }, 201)
+    }),
+
+    http.delete(url("/auth/api_tokens/:id"), ({ request, params }) => {
+      const user = bearerUser(request)
+      if (!user) return json(WARDEN_401, 401)
+      const found = apiTokens.find(
+        (apiToken) => apiToken.id === Number(params.id) && apiToken.user_id === user.id,
+      )
+      if (!found) return json(API_TOKEN_404, 404)
+      apiTokens = apiTokens.filter((apiToken) => apiToken.id !== found.id)
+      return empty(204)
+    }),
   ]
 
   return {
@@ -316,6 +385,8 @@ function createFakeApi() {
       landingPageSequence = 0
       assets = []
       assetSequence = 0
+      apiTokens = []
+      apiTokenSequence = 0
     },
 
     // Cria uma landing page para o usuário, como uma criação anterior.
@@ -334,6 +405,24 @@ function createFakeApi() {
       const record = buildAsset(user.id, { name: filename, type: contentType, size: byteSize })
       assets.push(record)
       return record
+    },
+
+    // Cria um token de API para o usuário, como uma criação anterior.
+    createApiToken(
+      email: string,
+      name: string,
+      dates: { createdAt?: string; lastUsedAt?: string } = {},
+    ) {
+      const user = users.find((existing) => existing.email === email)
+      if (!user) throw new Error(`Usuário inexistente: ${email}`)
+      const record = buildApiToken(user.id, name, dates)
+      apiTokens.push(record)
+      return record
+    },
+
+    // Os tokens de API gravados, de todas as contas, com o valor.
+    apiTokens() {
+      return apiTokens
     },
 
     // Os assets gravados, de todas as contas.

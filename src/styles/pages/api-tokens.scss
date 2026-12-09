@@ -1,0 +1,81 @@
+// A aba Tokens da página inicial: os tokens de API da conta.
+
+.api-tokens__text {
+  max-width: 40rem;
+  margin-bottom: calc(var(--spacing) * 4);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.api-tokens__empty {
+  padding: calc(var(--spacing) * 10) calc(var(--spacing) * 4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-xl);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.api-tokens__list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 2);
+  list-style: none;
+}
+
+.api-token {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 2) calc(var(--spacing) * 3)
+    calc(var(--spacing) * 4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-xl);
+  transition: border-color 150ms;
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--color-heading);
+  }
+}
+
+.api-token__info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 0.5);
+  min-width: 0;
+}
+
+.api-token__name {
+  color: var(--color-heading);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.api-token__meta {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+// O valor do token recém-criado: selecionável inteiro, para quem não puder usar o botão.
+.api-tokens__value {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 2) calc(var(--spacing) * 2)
+    calc(var(--spacing) * 3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+
+  code {
+    flex: 1;
+    min-width: 0;
+    color: var(--color-heading);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+}
