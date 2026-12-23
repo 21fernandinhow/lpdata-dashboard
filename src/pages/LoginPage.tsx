@@ -52,12 +52,12 @@ export default function LoginPage() {
           <span>Senha</span>
           <input name="password" type="password" autoComplete="current-password" required />
         </label>
+        <p className="auth-page__forgot">
+          <Link to="/forgot-password">Esqueci minha senha</Link>
+        </p>
         <button className="auth-page__submit" type="submit" disabled={pending}>
           Entrar
         </button>
-        <p className="auth-page__alternative">
-          <Link to="/forgot-password">Esqueci minha senha</Link>
-        </p>
         <p className="auth-page__alternative">
           Ainda não tem conta? <Link to="/signup">Criar conta</Link>
         </p>
