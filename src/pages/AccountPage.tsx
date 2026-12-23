@@ -12,12 +12,14 @@ export default function AccountPage() {
   const { user } = useSession()
 
   return (
-    <section className="auth-page">
-      <div className="auth-page__box">
-        <h1 className="auth-page__title">Conta</h1>
-        <p>
+    <section className="account">
+      <header className="account__intro">
+        <h1 className="account__title">Conta</h1>
+        <p className="account__text">
           E-mail atual: <strong>{user?.email}</strong>
         </p>
+      </header>
+      <div className="account__forms">
         <EmailForm />
         <PasswordForm />
       </div>
@@ -41,8 +43,8 @@ function EmailForm() {
   }
 
   return (
-    <form className="auth-page__form" aria-label="Trocar e-mail" onSubmit={handleSubmit}>
-      <h2 className="auth-page__subtitle">Trocar e-mail</h2>
+    <form className="account__form" aria-label="Trocar e-mail" onSubmit={handleSubmit}>
+      <h2 className="account__subtitle">Trocar e-mail</h2>
       <Feedback error={error} notice={notice} />
       <label className="auth-page__field">
         <span>E-mail novo</span>
@@ -82,8 +84,8 @@ function PasswordForm() {
   }
 
   return (
-    <form className="auth-page__form" aria-label="Trocar senha" onSubmit={handleSubmit}>
-      <h2 className="auth-page__subtitle">Trocar senha</h2>
+    <form className="account__form" aria-label="Trocar senha" onSubmit={handleSubmit}>
+      <h2 className="account__subtitle">Trocar senha</h2>
       <Feedback error={error} notice={notice} />
       <label className="auth-page__field">
         <span>Senha nova</span>
