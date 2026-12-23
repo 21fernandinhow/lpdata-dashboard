@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { userMessage } from "@/api/errors"
+import { isUnconfirmed, MESSAGES, userMessage } from "@/api/errors"
 import { useSession } from "@/session/context"
 import type { LoginState } from "@/session/guards"
 
@@ -9,6 +9,7 @@ export default function LoginPage() {
   const location = useLocation()
   const notice = (location.state as LoginState | null)?.notice
   const [error, setError] = useState<string | null>(null)
+  const [unconfirmed, setUnconfirmed] = useState(false)
   const [pending, setPending] = useState(false)
 
   // Com o login certo, a sessão muda e o GuestOnly leva à rota pedida.
@@ -16,11 +17,15 @@ export default function LoginPage() {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     setError(null)
+    setUnconfirmed(false)
     setPending(true)
     try {
       await signIn(String(form.get("email")), String(form.get("password")))
     } catch (caught) {
-      setError(userMessage(caught, "sign-in"))
+      // Sem confirmação há mais de 7 dias, a API recusa o login até o e-mail ser confirmado.
+      const notConfirmed = isUnconfirmed(caught)
+      setUnconfirmed(notConfirmed)
+      setError(notConfirmed ? MESSAGES.unconfirmed : userMessage(caught, "sign-in"))
       setPending(false)
     }
   }
@@ -36,7 +41,7 @@ export default function LoginPage() {
         )}
         {error && (
           <p className="auth-page__error" role="alert">
-            {error}
+            {error} {unconfirmed && <Link to="/confirm-email">Reenviar link de confirmação</Link>}
           </p>
         )}
         <label className="auth-page__field">
@@ -50,6 +55,9 @@ export default function LoginPage() {
         <button className="auth-page__submit" type="submit" disabled={pending}>
           Entrar
         </button>
+        <p className="auth-page__alternative">
+          <Link to="/forgot-password">Esqueci minha senha</Link>
+        </p>
         <p className="auth-page__alternative">
           Ainda não tem conta? <Link to="/signup">Criar conta</Link>
         </p>

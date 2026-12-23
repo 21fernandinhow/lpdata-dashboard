@@ -14,7 +14,7 @@ export function SignOutButton() {
           type="button"
           className="sign-out-button"
           aria-labelledby={tooltipId}
-          onClick={signOut}
+          onClick={() => signOut()}
         >
           <Icon>
             <path d="M6.75 15.25H4.25C3.42 15.25 2.75 14.58 2.75 13.75V4.25C2.75 3.42 3.42 2.75 4.25 2.75H6.75" />

@@ -1,0 +1,6 @@
+@use "../utils/menu";
+
+// Mesmo desenho dos outros ícones do cabeçalho, ao lado deles.
+.account-link {
+  @include menu.trigger(--account);
+}

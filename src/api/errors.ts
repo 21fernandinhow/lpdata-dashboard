@@ -4,6 +4,11 @@ import { isAxiosError } from "axios"
 // desenvolvedor do navegador.
 export const MESSAGES = {
   invalidCredentials: "Email ou senha incorretos.",
+  unconfirmed: "Confirme seu e-mail para entrar. O link foi enviado no cadastro.",
+  wrongCurrentPassword: "Senha atual incorreta.",
+  invalidMailLink: "Este link é inválido ou venceu.",
+  passwordRejected: "A senha nova precisa ter ao menos 6 caracteres e ser igual à confirmação.",
+  emailRejected: "Este e-mail não pode ser usado. Confira se está certo ou se já tem conta.",
   sessionExpired: "Sua sessão expirou. Entre de novo.",
   signUpRejected: "Não foi possível criar a conta. Confira o email e a senha.",
   fileRejected: "O arquivo não foi aceito.",
@@ -37,6 +42,26 @@ export function userMessage(error: unknown, situation: ErrorSituation = "default
   if (status === 429) return MESSAGES.tooManyRequests
   if (status >= 500) return MESSAGES.serverError
   return MESSAGES.unexpected
+}
+
+// A mensagem do Devise para a conta sem confirmação há mais de 7 dias, no 401 do login.
+const UNCONFIRMED_ERROR = "You have to confirm your email address before continuing."
+
+export function isUnconfirmed(error: unknown): boolean {
+  return apiErrorDetails(error).includes(UNCONFIRMED_ERROR)
+}
+
+// Os erros por campo das rotas do Devise (lpdata#68). A redefinição e a troca de conta mandam
+// { errors: { campo: [...] } }; a confirmação manda { campo: [...] }, sem envelope.
+export function apiFieldErrors(error: unknown): Record<string, string[]> {
+  if (!isAxiosError(error) || error.response?.status !== 422) return {}
+  const data: unknown = error.response.data
+  if (typeof data !== "object" || data === null) return {}
+  const fields = "errors" in data && !Array.isArray(data.errors) ? data.errors : data
+  if (typeof fields !== "object" || fields === null) return {}
+  return Object.fromEntries(
+    Object.entries(fields).filter((entry): entry is [string, string[]] => Array.isArray(entry[1])),
+  )
 }
 
 export function isNotFound(error: unknown): boolean {

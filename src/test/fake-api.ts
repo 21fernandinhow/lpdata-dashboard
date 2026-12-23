@@ -5,7 +5,16 @@ import { http, HttpResponse } from "msw/http"
 import { setupServer } from "msw/node"
 import { env } from "@/env"
 
-type User = { id: number; email: string; password: string }
+// confirmed: o e-mail foi confirmado. locked: sem confirmação há mais de 7 dias, a API recusa o
+// login. unconfirmedEmail: o e-mail novo de uma troca, à espera da confirmação.
+type User = {
+  id: number
+  email: string
+  password: string
+  confirmed: boolean
+  locked: boolean
+  unconfirmedEmail: string | null
+}
 type LoggedRequest = { method: string; path: string; headers: Headers; body: unknown }
 
 // O registro como a API o serializa: todas as colunas da tabela landing_pages.
@@ -48,6 +57,7 @@ const INVALID_REFRESH = { errors: ["Invalid or expired refresh token"] }
 const LANDING_PAGE_404 = { error: "Landing page not found" }
 const ASSET_404 = { error: "Asset not found" }
 const API_TOKEN_404 = { error: "Api token not found" }
+const UNCONFIRMED = { errors: ["You have to confirm your email address before continuing."] }
 
 export const url = (path: string) => `${env.apiBaseUrl}${path}`
 
@@ -77,6 +87,10 @@ function createFakeApi() {
   let assetSequence = 0
   let apiTokens: ApiTokenRecord[] = []
   let apiTokenSequence = 0
+  // Os tokens que os e-mails da API levariam: de confirmação e de redefinição de senha.
+  let confirmationTokens = new Map<string, number>()
+  let resetTokens = new Map<string, number>()
+  let mailTokenSequence = 0
 
   function issueTokens(user: User) {
     sequence += 1
@@ -91,6 +105,33 @@ function createFakeApi() {
       access_token: access,
       refresh_token: refresh,
     }
+  }
+
+  function issueConfirmationToken(user: User) {
+    mailTokenSequence += 1
+    const token = `confirmar-${mailTokenSequence}`
+    confirmationTokens.set(token, user.id)
+    return token
+  }
+
+  function issueResetToken(user: User) {
+    mailTokenSequence += 1
+    const token = `redefinir-${mailTokenSequence}`
+    resetTokens.set(token, user.id)
+    return token
+  }
+
+  // A troca de senha encerra as sessões: os refresh tokens do usuário deixam de renovar.
+  function revokeRefreshTokens(user: User) {
+    refreshTokens = new Map([...refreshTokens].filter(([, id]) => id !== user.id))
+  }
+
+  // As validações de senha do Devise, com os erros por campo.
+  function passwordErrors(password: string, confirmation: string) {
+    const errors: Record<string, string[]> = {}
+    if (password.length < 6) errors.password = ["is too short (minimum is 6 characters)"]
+    if (password !== confirmation) errors.password_confirmation = ["doesn't match Password"]
+    return errors
   }
 
   function bearerUser(request: Request) {
@@ -219,8 +260,9 @@ function createFakeApi() {
         errors.push("Password confirmation doesn't match Password")
       if (errors.length) return json({ errors }, 422)
 
-      const created = { id: users.length + 1, email: user.email, password: user.password }
+      const created = newUser(user.email, user.password)
       users.push(created)
+      issueConfirmationToken(created)
       return json(issueTokens(created), 201)
     }),
 
@@ -230,7 +272,96 @@ function createFakeApi() {
         (existing) => existing.email === user.email && existing.password === user.password,
       )
       if (!found) return json({ errors: ["Invalid email or password"] }, 401)
+      if (found.locked) return json(UNCONFIRMED, 401)
       return json(issueTokens(found))
+    }),
+
+    // Confirmação do e-mail, pelo token do link. Confirma também o e-mail novo de uma troca.
+    http.get(url("/auth/confirmation"), ({ request }) => {
+      const token = new URL(request.url).searchParams.get("confirmation_token") ?? ""
+      const user = users.find((existing) => existing.id === confirmationTokens.get(token))
+      if (!user) return json({ confirmation_token: ["is invalid"] }, 422)
+      // O Devise guarda o token: um link já usado responde que o e-mail já foi confirmado.
+      if (user.confirmed && !user.unconfirmedEmail)
+        return json({ email: ["was already confirmed, please try signing in"] }, 422)
+      if (user.unconfirmedEmail) user.email = user.unconfirmedEmail
+      user.unconfirmedEmail = null
+      user.confirmed = true
+      user.locked = false
+      return json({ id: user.id, email: user.email })
+    }),
+
+    // Reenvio do link. Modo paranoid: a resposta é a mesma, tenha o e-mail conta ou não.
+    http.post(url("/auth/confirmation"), async ({ request }) => {
+      const { user: params } = (await request.json()) as { user: { email: string } }
+      const user = users.find((existing) => existing.email === params.email)
+      if (user && !user.confirmed) issueConfirmationToken(user)
+      return json({}, 201)
+    }),
+
+    http.post(url("/auth/password"), async ({ request }) => {
+      const { user: params } = (await request.json()) as { user: { email: string } }
+      const user = users.find((existing) => existing.email === params.email)
+      if (user) issueResetToken(user)
+      return json({}, 201)
+    }),
+
+    // Redefinição pelo token do link: uso único, sem login, e as sessões acabam.
+    http.put(url("/auth/password"), async ({ request }) => {
+      const { user: params } = (await request.json()) as {
+        user: { reset_password_token: string; password: string; password_confirmation: string }
+      }
+      const user = users.find(
+        (existing) => existing.id === resetTokens.get(params.reset_password_token),
+      )
+      if (!user) return json({ errors: { reset_password_token: ["is invalid"] } }, 422)
+      const errors = passwordErrors(params.password, params.password_confirmation)
+      if (Object.keys(errors).length) return json({ errors }, 422)
+      resetTokens.delete(params.reset_password_token)
+      user.password = params.password
+      revokeRefreshTokens(user)
+      return empty(204)
+    }),
+
+    // Troca de e-mail ou senha, com a senha atual. O e-mail novo espera a confirmação.
+    http.put(url("/auth"), async ({ request }) => {
+      const user = bearerUser(request)
+      if (!user) return json(WARDEN_401, 401)
+      const { user: params } = (await request.json()) as {
+        user: {
+          email?: string
+          password?: string
+          password_confirmation?: string
+          current_password?: string
+        }
+      }
+      if (params.current_password !== user.password)
+        return json(
+          {
+            errors: {
+              current_password: [params.current_password ? "is invalid" : "can't be blank"],
+            },
+          },
+          422,
+        )
+      const errors = params.password
+        ? passwordErrors(params.password, params.password_confirmation ?? "")
+        : {}
+      if (
+        params.email !== undefined &&
+        users.some((other) => other.email === params.email && other.id !== user.id)
+      )
+        errors.email = ["has already been taken"]
+      if (Object.keys(errors).length) return json({ errors }, 422)
+      if (params.email && params.email !== user.email) {
+        user.unconfirmedEmail = params.email
+        issueConfirmationToken(user)
+      }
+      if (params.password) {
+        user.password = params.password
+        revokeRefreshTokens(user)
+      }
+      return empty(204)
     }),
 
     http.post(url("/auth/refresh"), async ({ request }) => {
@@ -387,6 +518,10 @@ function createFakeApi() {
       assetSequence = 0
       apiTokens = []
       apiTokenSequence = 0
+      confirmationTokens = new Map()
+      resetTokens = new Map()
+      mailTokenSequence = 0
+      userIdSequence = 0
     },
 
     // Cria uma landing page para o usuário, como uma criação anterior.
@@ -435,10 +570,31 @@ function createFakeApi() {
       return landingPages
     },
 
-    createUser(email: string, password: string) {
-      const user = { id: users.length + 1, email, password }
+    createUser(email: string, password: string, { locked = false } = {}) {
+      const user = { ...newUser(email, password), confirmed: !locked, locked }
       users.push(user)
       return user
+    },
+
+    // O usuário como a API o guarda agora: e-mail, senha e confirmação.
+    user(id: number) {
+      const found = users.find((existing) => existing.id === id)
+      if (!found) throw new Error(`Usuário inexistente: ${id}`)
+      return found
+    },
+
+    // O token do último e-mail de confirmação enviado ao usuário, como se lido da caixa de entrada.
+    confirmationTokenFor(email: string) {
+      const user = users.find((existing) => existing.email === email)
+      if (!user) throw new Error(`Usuário inexistente: ${email}`)
+      return [...confirmationTokens].filter(([, id]) => id === user.id).at(-1)?.[0]
+    },
+
+    // O token do último e-mail de redefinição de senha enviado ao usuário.
+    resetTokenFor(email: string) {
+      const user = users.find((existing) => existing.email === email)
+      if (!user) throw new Error(`Usuário inexistente: ${email}`)
+      return [...resetTokens].filter(([, id]) => id === user.id).at(-1)?.[0]
     },
 
     // Abre uma sessão para o usuário, como um login anterior, e devolve o refresh token.
@@ -488,6 +644,23 @@ function createFakeApi() {
       return log
     },
   }
+}
+
+function newUser(email: string, password: string): User {
+  return {
+    id: nextUserId(),
+    email,
+    password,
+    confirmed: false,
+    locked: false,
+    unconfirmedEmail: null,
+  }
+}
+
+let userIdSequence = 0
+function nextUserId() {
+  userIdSequence += 1
+  return userIdSequence
 }
 
 export const fakeApi = createFakeApi()

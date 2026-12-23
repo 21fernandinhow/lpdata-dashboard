@@ -166,10 +166,11 @@ export function createSession() {
     },
 
     // A sessão local acaba na hora, mesmo se a API falhar. A resposta do sign_out é ignorada.
-    signOut() {
+    // notice: o que o login mostra, como depois de trocar a senha.
+    signOut(notice: string | null = null) {
       const refreshToken = readRefreshToken()
       const token = accessToken
-      clearSession(null)
+      clearSession(notice)
       const signedOutAt = version
 
       // Dentro da trava, depois de qualquer renovação em curso: outra aba pode ter girado o

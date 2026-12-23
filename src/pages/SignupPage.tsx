@@ -4,8 +4,8 @@ import { userMessage } from "@/api/errors"
 import { useSession } from "@/session/context"
 import type { LoginState } from "@/session/guards"
 
-// A senha vai duas vezes porque a API não tem recuperação de senha: um erro de digitação
-// trancaria a conta. Quem compara os dois valores é a API (ADR 0006).
+// A senha vai duas vezes para pegar um erro de digitação antes do primeiro login. Quem compara os
+// dois valores é a API (ADR 0006). O cadastro manda o link de confirmação do e-mail (lpdata#68).
 export default function SignupPage() {
   const { signUp } = useSession()
   const navigate = useNavigate()
@@ -23,7 +23,9 @@ export default function SignupPage() {
         String(form.get("password")),
         String(form.get("password_confirmation")),
       )
-      const state: LoginState = { notice: "Conta criada." }
+      const state: LoginState = {
+        notice: "Conta criada. Enviamos um link de confirmação para o seu e-mail.",
+      }
       navigate("/login", { state })
     } catch (caught) {
       setError(userMessage(caught, "sign-up"))
