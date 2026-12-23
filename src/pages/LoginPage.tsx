@@ -33,7 +33,7 @@ export default function LoginPage() {
   return (
     <section className="auth-page">
       <form className="auth-page__form" onSubmit={handleSubmit}>
-        <h1 className="auth-page__title auth-page__title--centered">Entrar no dashboard</h1>
+        <h1 className="auth-page__title">Entrar no dashboard</h1>
         {notice && !error && (
           <p className="auth-page__notice" role="status">
             {notice}
