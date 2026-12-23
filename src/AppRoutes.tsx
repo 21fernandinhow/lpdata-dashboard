@@ -1,7 +1,17 @@
 import { createBrowserRouter, type RouteObject } from "react-router-dom"
 import { AppShell } from "@/components/AppShell"
 import { RouteError } from "@/components/ErrorBoundary"
-import { HomePage, LandingPagePage, LoginPage, NotFoundPage, SignupPage } from "@/pages/lazy-pages"
+import {
+  AccountPage,
+  ConfirmEmailPage,
+  ForgotPasswordPage,
+  HomePage,
+  LandingPagePage,
+  LoginPage,
+  NotFoundPage,
+  ResetPasswordPage,
+  SignupPage,
+} from "@/pages/lazy-pages"
 import { GuestOnly, RequireSession } from "@/session/guards"
 
 const routes: RouteObject[] = [
@@ -15,6 +25,7 @@ const routes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           { path: "landing-pages/:id", element: <LandingPagePage /> },
+          { path: "account", element: <AccountPage /> },
         ],
       },
       {
@@ -22,8 +33,12 @@ const routes: RouteObject[] = [
         children: [
           { path: "login", element: <LoginPage /> },
           { path: "signup", element: <SignupPage /> },
+          { path: "forgot-password", element: <ForgotPasswordPage /> },
         ],
       },
+      // Destinos dos links dos e-mails da API (lpdata#68): abrem com ou sem sessão.
+      { path: "confirm-email", element: <ConfirmEmailPage /> },
+      { path: "reset-password", element: <ResetPasswordPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

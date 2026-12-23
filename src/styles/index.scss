@@ -6,6 +6,7 @@
 @use "components/app-shell";
 @use "components/header";
 @use "components/theme-menu";
+@use "components/account-link";
 @use "components/sign-out-button";
 @use "components/loader";
 @use "components/error-state";
@@ -23,6 +24,7 @@
 @use "components/switch";
 
 @use "pages/status-page";
+@use "pages/account";
 @use "pages/auth-page";
 @use "pages/landing-pages";
 @use "pages/landing-page";

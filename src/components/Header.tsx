@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom"
+import { AccountLink } from "@/components/AccountLink"
 import { SignOutButton } from "@/components/SignOutButton"
 import { ThemeMenu } from "@/components/ThemeMenu"
 
@@ -24,6 +25,7 @@ export function Header() {
         </Link>
         <div className="header__actions">
           <ThemeMenu />
+          <AccountLink />
           <SignOutButton />
         </div>
       </div>

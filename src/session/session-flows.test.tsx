@@ -58,7 +58,9 @@ describe("sessão", () => {
     await userEvent.type(screen.getByLabelText("Confirme a senha"), PASSWORD)
     await userEvent.click(screen.getByRole("button", { name: "Criar conta" }))
 
-    expect(await screen.findByText("Conta criada.")).toBeInTheDocument()
+    expect(
+      await screen.findByText("Conta criada. Enviamos um link de confirmação para o seu e-mail."),
+    ).toBeInTheDocument()
     expect(window.location.pathname).toBe("/login")
     expect(screen.getByLabelText("Email")).toHaveValue("")
     expect(screen.getByLabelText("Senha")).toHaveValue("")
