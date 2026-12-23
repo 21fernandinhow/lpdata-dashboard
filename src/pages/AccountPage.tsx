@@ -91,6 +91,10 @@ function PasswordForm() {
       <Feedback error={error} notice={notice} />
       <div className="account__fields">
         <label className="auth-page__field">
+          <span>Senha atual</span>
+          <input name="current_password" type="password" autoComplete="current-password" required />
+        </label>
+        <label className="auth-page__field">
           <span>Senha nova</span>
           <input name="password" type="password" autoComplete="new-password" required />
         </label>
@@ -102,10 +106,6 @@ function PasswordForm() {
             autoComplete="new-password"
             required
           />
-        </label>
-        <label className="auth-page__field">
-          <span>Senha atual</span>
-          <input name="current_password" type="password" autoComplete="current-password" required />
         </label>
       </div>
       <button className="auth-page__submit account__submit" type="submit" disabled={pending}>
