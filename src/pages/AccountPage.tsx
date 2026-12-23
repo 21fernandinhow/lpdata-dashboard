@@ -46,15 +46,17 @@ function EmailForm() {
     <form className="account__form" aria-label="Trocar e-mail" onSubmit={handleSubmit}>
       <h2 className="account__subtitle">Trocar e-mail</h2>
       <Feedback error={error} notice={notice} />
-      <label className="auth-page__field">
-        <span>E-mail novo</span>
-        <input name="email" type="email" autoComplete="email" required />
-      </label>
-      <label className="auth-page__field">
-        <span>Senha atual</span>
-        <input name="current_password" type="password" autoComplete="current-password" required />
-      </label>
-      <button className="auth-page__submit" type="submit" disabled={pending}>
+      <div className="account__fields">
+        <label className="auth-page__field">
+          <span>E-mail novo</span>
+          <input name="email" type="email" autoComplete="email" required />
+        </label>
+        <label className="auth-page__field">
+          <span>Senha atual</span>
+          <input name="current_password" type="password" autoComplete="current-password" required />
+        </label>
+      </div>
+      <button className="auth-page__submit account__submit" type="submit" disabled={pending}>
         Trocar e-mail
       </button>
     </form>
@@ -87,19 +89,26 @@ function PasswordForm() {
     <form className="account__form" aria-label="Trocar senha" onSubmit={handleSubmit}>
       <h2 className="account__subtitle">Trocar senha</h2>
       <Feedback error={error} notice={notice} />
-      <label className="auth-page__field">
-        <span>Senha nova</span>
-        <input name="password" type="password" autoComplete="new-password" required />
-      </label>
-      <label className="auth-page__field">
-        <span>Confirme a senha nova</span>
-        <input name="password_confirmation" type="password" autoComplete="new-password" required />
-      </label>
-      <label className="auth-page__field">
-        <span>Senha atual</span>
-        <input name="current_password" type="password" autoComplete="current-password" required />
-      </label>
-      <button className="auth-page__submit" type="submit" disabled={pending}>
+      <div className="account__fields">
+        <label className="auth-page__field">
+          <span>Senha nova</span>
+          <input name="password" type="password" autoComplete="new-password" required />
+        </label>
+        <label className="auth-page__field">
+          <span>Confirme a senha nova</span>
+          <input
+            name="password_confirmation"
+            type="password"
+            autoComplete="new-password"
+            required
+          />
+        </label>
+        <label className="auth-page__field">
+          <span>Senha atual</span>
+          <input name="current_password" type="password" autoComplete="current-password" required />
+        </label>
+      </div>
+      <button className="auth-page__submit account__submit" type="submit" disabled={pending}>
         Trocar senha
       </button>
     </form>
