@@ -8,6 +8,12 @@
   padding: calc(var(--spacing) * 10) calc(var(--spacing) * 4);
 }
 
+// O mesmo Voltar da landing page: ghost pequeno acima do título, com a seta alinhada ao título.
+.account__back {
+  margin-bottom: calc(var(--spacing) * 3);
+  margin-inline-start: calc(var(--spacing) * -3);
+}
+
 .account__intro {
   display: flex;
   flex-direction: column;

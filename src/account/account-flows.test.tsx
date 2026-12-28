@@ -168,6 +168,17 @@ describe("conta", () => {
     expect(screen.getByText(EMAIL)).toBeInTheDocument()
   })
 
+  it("o botão Voltar leva à página inicial", async () => {
+    signedIn()
+    renderApp("/account")
+    await screen.findByRole("heading", { level: 1, name: "Conta" })
+
+    await userEvent.click(screen.getByRole("link", { name: "Voltar" }))
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Páginas" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/")
+  })
+
   it("trocar o e-mail pede a confirmação do e-mail novo", async () => {
     const user = signedIn()
     renderApp("/account")

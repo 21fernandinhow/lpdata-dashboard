@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { updateAccount, type AccountChange } from "@/api/account"
 import { apiFieldErrors, MESSAGES, userMessage } from "@/api/errors"
+import { Icon } from "@/components/Icon"
 import { useApi, useSession } from "@/session/context"
 import type { LoginState } from "@/session/guards"
 
@@ -13,6 +14,16 @@ export default function AccountPage() {
 
   return (
     <section className="account">
+      {/* Link para a página inicial, não history.back(): quem abriu a conta pelo endereço sairia
+          do dashboard. */}
+      <Link to="/" className="button button--ghost button--small account__back">
+        <Icon>
+          <path d="M14.25 9H3.75" />
+          <path d="M8 4.75L3.75 9L8 13.25" />
+        </Icon>
+        Voltar
+      </Link>
+
       <header className="account__intro">
         <h1 className="account__title">Conta</h1>
         <p className="account__text">
