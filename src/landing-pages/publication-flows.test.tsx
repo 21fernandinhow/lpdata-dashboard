@@ -31,12 +31,14 @@ function publicUrlOf(publicId: number) {
   return `https://api.test.lpdata.io/landing_pages/${publicId}`
 }
 
-function hostsList() {
-  return screen.getByRole("list", { name: "Hosts permitidos" })
+// A lista só existe com hosts: depois de adicionar, ela aparece quando a resposta do PATCH chega,
+// por isso a busca espera (#28).
+function findHostsList() {
+  return screen.findByRole("list", { name: "Hosts permitidos" })
 }
 
 function hostsShown() {
-  return within(hostsList())
+  return within(screen.getByRole("list", { name: "Hosts permitidos" }))
     .queryAllByRole("listitem")
     .map((item) => item.firstChild?.textContent)
 }
@@ -109,13 +111,13 @@ describe("hosts permitidos", () => {
 
     await addHost("example.com")
 
-    expect(await within(hostsList()).findByText("example.com")).toBeInTheDocument()
+    expect(await within(await findHostsList()).findByText("example.com")).toBeInTheDocument()
     expect(patches(page.id)[0].body).toEqual({ landing_page: { allowed_hosts: ["example.com"] } })
     expect(screen.getByLabelText("Adicionar Host")).toHaveValue("")
 
     await addHost("localhost:5173")
 
-    await within(hostsList()).findByText("localhost:5173")
+    await within(await findHostsList()).findByText("localhost:5173")
     expect(hostsShown()).toEqual(["example.com", "localhost:5173"])
     expect(fakeApi.landingPages()[0].allowed_hosts).toEqual(["example.com", "localhost:5173"])
     expect(fakeApi.landingPages()[0].current_data).toEqual(DOCUMENT)
@@ -126,7 +128,7 @@ describe("hosts permitidos", () => {
 
     await addHost("https://Loja.Example.com:8443/promo?x=1")
 
-    await within(hostsList()).findByText("loja.example.com:8443")
+    await within(await findHostsList()).findByText("loja.example.com:8443")
     expect(patches(page.id)[0].body).toEqual({
       landing_page: { allowed_hosts: ["loja.example.com:8443"] },
     })
@@ -141,7 +143,7 @@ describe("hosts permitidos", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Remover example.com" }))
 
-    expect(await within(hostsList()).findByText("localhost:5173")).toBeInTheDocument()
+    expect(await within(await findHostsList()).findByText("localhost:5173")).toBeInTheDocument()
     expect(hostsShown()).toEqual(["localhost:5173"])
     expect(patches(page.id)[0].body).toEqual({
       landing_page: { allowed_hosts: ["localhost:5173"] },
@@ -152,7 +154,7 @@ describe("hosts permitidos", () => {
   it("host repetido avisa sem chamar a API", async () => {
     const page = await openPublication()
     await addHost("example.com")
-    await within(hostsList()).findByText("example.com")
+    await within(await findHostsList()).findByText("example.com")
 
     await addHost("EXAMPLE.com")
 

@@ -72,6 +72,35 @@ function empty(status: number, headers: Record<string, string> = {}) {
   return new HttpResponse(null, { status, headers: { ...CORS, ...headers } })
 }
 
+// Lê um campo de arquivo do corpo multipart à mão, sem request.formData(): no Node 24, o parser
+// do undici exige o File do próprio Node e recusa o File do jsdom que o app envia no teste
+// (#28). Os bytes viram texto em latin1, um caractere por byte, para o tamanho bater.
+async function multipartFile(request: Request, field: string) {
+  const boundary = request.headers.get("Content-Type")?.match(/boundary=(?:"([^"]+)"|([^;]+))/)
+  if (!boundary) return null
+  const delimiter = `--${boundary[1] ?? boundary[2]}`
+  const body = new TextDecoder("latin1").decode(await request.arrayBuffer())
+
+  for (const part of body.split(delimiter)) {
+    const headerEnd = part.indexOf("\r\n\r\n")
+    if (headerEnd === -1) continue
+    const headers = part.slice(0, headerEnd)
+    const disposition = headers.match(/content-disposition:[^\r\n]*/i)?.[0] ?? ""
+    const filename = disposition.match(/filename="([^"]*)"/)?.[1]
+    if (!disposition.includes(`name="${field}"`) || filename === undefined) continue
+
+    // O conteúdo termina no \r\n que antecede o próximo delimitador.
+    const content = part.slice(headerEnd + 4, part.length - 2)
+    return {
+      // O nome vem em UTF-8: volta aos bytes e decodifica de novo.
+      name: new TextDecoder().decode(Uint8Array.from(filename, (char) => char.charCodeAt(0))),
+      type: headers.match(/content-type:\s*([^\r\n]*)/i)?.[1].trim() ?? "",
+      size: content.length,
+    }
+  }
+  return null
+}
+
 function createFakeApi() {
   let users: User[] = []
   let accessTokens = new Map<string, number>()
@@ -443,12 +472,8 @@ function createFakeApi() {
     http.post(url("/assets"), async ({ request }) => {
       const user = bearerUser(request)
       if (!user) return json(WARDEN_401, 401)
-      const file = (await request.formData()).get("asset[file]")
-      // Um campo de arquivo vem como objeto, e um campo de texto, como string. instanceof File
-      // não serve: o File do jsdom e o do Node são classes diferentes.
-      if (!file || typeof file === "string") {
-        return json({ errors: ["File must be attached"] }, 422)
-      }
+      const file = await multipartFile(request, "asset[file]")
+      if (!file) return json({ errors: ["File must be attached"] }, 422)
       const record = buildAsset(user.id, file)
       assets.push(record)
       return json({ asset: record }, 201)
